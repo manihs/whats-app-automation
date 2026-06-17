@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String   @unique
+  email     String?
+  tags      Json     // stored as JSON array; MySQL has no native array type
+  variables Json?    // custom fields for template variable substitution
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  leadListContacts LeadListContact[]
+  campaignMessages CampaignMessage[]
+}
+
+model LeadList {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contacts  LeadListContact[]
+  campaigns Campaign[]
+}
+
+model LeadListContact {
+  id         String @id @default(cuid())
+  leadListId String
+  contactId  String
+
+  leadList LeadList @relation(fields: [leadListId], references: [id], onDelete: Cascade)
+  contact  Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([leadListId, contactId])
+}
+
+enum CampaignStatus {
+  DRAFT
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  name             String
+  templateName     String
+  templateLanguage String         @default("en_US")
+  templateParams   Json?          // body/header params config with field mappings
+  leadListId       String
+  status           CampaignStatus @default(DRAFT)
+  scheduledAt      DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  totalContacts    Int            @default(0)
+  sentCount        Int            @default(0)
+  deliveredCount   Int            @default(0)
+  readCount        Int            @default(0)
+  failedCount      Int            @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  leadList LeadList          @relation(fields: [leadListId], references: [id])
+  messages CampaignMessage[]
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+model CampaignMessage {
+  id          String        @id @default(cuid())
+  campaignId  String
+  contactId   String
+  waMessageId String?
+  status      MessageStatus @default(PENDING)
+  error       String?
+  sentAt      DateTime?
+  deliveredAt DateTime?
+  readAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact  Contact  @relation(fields: [contactId], references: [id])
+}
